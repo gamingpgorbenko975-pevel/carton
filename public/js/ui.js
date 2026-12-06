@@ -37,6 +37,14 @@
     return m + ':' + (s < 10 ? '0' : '') + s;
   }
 
+  function cheatDotsHtml(pos) {
+    var out = '';
+    for (var i = 0; i < 9; i++) {
+      out += i < pos ? '●' : '○';
+    }
+    return out;
+  }
+
   function safeStorageGet(key) {
     try {
       return window.localStorage.getItem(key);
@@ -187,6 +195,20 @@
         '<path d="M34 74 L66 74 L72 98 L28 98 Z" fill="#5a4634" stroke="#2c1910" stroke-width="2.6"/>' +
         '<path d="M70 20 L84 8" stroke="#8a6a44" stroke-width="5" stroke-linecap="round"/>' +
         '</g>';
+    } else if (speaker === 'witch') {
+      inner =
+        '<g>' +
+        '<path d="M8 78 L92 68 L92 78 L8 88 Z" fill="#6b4a2c" stroke="#2c1c10" stroke-width="2.4"/>' +
+        '<path d="M8 78 L-2 70 L2 88 Z" fill="#caa96e" stroke="#2c1c10" stroke-width="2"/>' +
+        '<path d="M34 98 L40 62 L60 62 L66 98 Z" fill="#23202c" stroke="#0c0a10" stroke-width="2.6"/>' +
+        '<circle cx="50" cy="48" r="19" fill="#c9b391" stroke="#14100c" stroke-width="2.6"/>' +
+        '<path d="M14 44 L42 8 L52 40 L58 8 L86 44 L78 48 L50 34 L22 48 Z" fill="#191420" stroke="#14100c" stroke-width="2.4"/>' +
+        '<rect x="30" y="34" width="40" height="7" fill="#7a4fc0"/>' +
+        '<circle cx="43" cy="49" r="3.2" fill="#c77dff"/>' +
+        '<circle cx="57" cy="49" r="3.2" fill="#c77dff"/>' +
+        '<path d="M50 52 L47 58 L53 58 Z" fill="#a88f6e"/>' +
+        '<path d="M43 63 Q50 66 57 63" fill="none" stroke="#14100c" stroke-width="2" stroke-linecap="round"/>' +
+        '</g>';
     } else if (speaker === 'matryona') {
       inner =
         '<g>' +
@@ -268,8 +290,6 @@
     var engine = new CardboardGameEngine(canvas, function (snapshot) {
       var prevScreen = ui.lastScreen;
       ui.hud = snapshot;
-      // Show the on-screen touch controls only while the game is being played.
-      document.body.classList.toggle('touch-game', snapshot.screen === 'playing');
       if (snapshot.screen !== prevScreen) {
         ui.menuFocus = 0;
         if (snapshot.screen === 'title') ui.titlePage = 'main';
@@ -358,6 +378,33 @@
           activateFocused();
         }
       } else if (h.screen === 'paused') {
+        // Секретный код разработчика: вниз, вверх, вверх, влево, вниз, вниз,
+        // вправо, вправо, вверх — включает/выключает бессмертие для тестов.
+        var cheatDirs = [];
+        if (input.navUp) cheatDirs.push('up');
+        if (input.navDown) cheatDirs.push('down');
+        if (input.navLeft) cheatDirs.push('left');
+        if (input.navRight) cheatDirs.push('right');
+        if (cheatDirs.length === 1) {
+          var cheatSeq = ui.cheatSeq || (ui.cheatSeq = ['down', 'up', 'up', 'left', 'down', 'down', 'right', 'right', 'up']);
+          var cheatPos = ui.cheatPos || 0;
+          if (cheatDirs[0] === cheatSeq[cheatPos]) {
+            cheatPos++;
+            if (cheatPos >= cheatSeq.length) {
+              cheatPos = 0;
+              ui.pauseTab = 'menu';
+              ui.menuFocus = 0;
+              engine.toggleGodmode();
+            } else {
+              audio.playUiClick();
+            }
+            ui.cheatPos = cheatPos;
+            ui.lastRenderKey = '';
+            renderUi();
+          } else {
+            ui.cheatPos = (cheatDirs[0] === cheatSeq[0]) ? 1 : 0;
+          }
+        }
         if (input.navBack) {
           engine.resumeGame();
           return;
@@ -505,13 +552,14 @@
       var bossKey = h.bossBar ? h.bossBar.name + ':' + h.bossBar.knotsRestored + '/' + h.bossBar.totalKnots : '';
       var notifKey = h.notification ? h.notification.text : '';
       var pcKey = h.newestPostcard ? h.newestPostcard.id : '';
+      var touchMode = document.body.classList.contains('touch-device') || document.body.classList.contains('touch-active');
       return [
         h.screen, ui.pauseTab, ui.menuFocus, h.chapterIndex, h.hp, h.maxHp, h.lives, h.maxLives,
         h.difficulty, h.sealsCollected, h.sealsRequired, h.starsCollected, h.totalStars,
         h.postcardsFound.length, h.threads.emerald, h.threads.gold, h.threads.crimson,
         h.canGlide, h.lanternReady >= 0.99, h.chapterBannerTimer > 0, h.vertical, h.altitudePercent,
-        h.flight, h.flightProgress, h.flightSpeed, h.burning, h.burningProgress, h.timeLeft,
-        h.night, h.dungeon, h.fog, h.wellPhase, h.inputMode, h.gamepadConnected, h.muted,
+        h.flight, h.flightProgress, h.flightSpeed, h.burning, h.wind, h.broom, h.burningProgress, h.timeLeft, h.godmode, ui.cheatPos || 0,
+        h.night, h.dungeon, h.fog, h.wellPhase, h.inputMode, h.gamepadConnected, h.muted, touchMode,
         dlgKey, bossKey, notifKey, pcKey,
       ].join('|');
     }
@@ -729,6 +777,9 @@
 
     function renderPlayingOrPaused(h) {
       var isPad = h.inputMode === 'gamepad';
+      var isTouch = document.body.classList.contains('touch-device') ||
+        document.body.classList.contains('touch-active') ||
+        (window.CardboardTouch && window.CardboardTouch.isTouchDevice);
       var postcardTotal = Object.keys(POSTCARDS).length;
 
       var heartsHtml = '';
@@ -775,6 +826,12 @@
         ? '<div class="cardboard-panel-dark hud-toast"><span style="color:' + esc(h.notification.color) + '">✦ ' + esc(h.notification.text) + '</span></div>'
         : '';
 
+      var windHtml = (h.wind > 0 && h.screen === 'playing')
+        ? '<div class="burning-hud" style="top:140px">' +
+          '<div class="burning-row"><span>💨 ' + (h.wind === 2 ? 'ПОРЫВ ВЕТРА ' + (h.windDir > 0 ? '→' : '←') : 'Ветер усиливается…') + '</span></div>' +
+          '</div>'
+        : '';
+
       var burningHtml = (h.burning && h.screen === 'playing')
         ? '<div class="burning-hud">' +
           '<div class="burning-row"><span>🔥 ОГОНЬ ПОЗАДИ</span>' +
@@ -786,7 +843,7 @@
 
       var flightHtml = (h.flight && h.screen === 'playing')
         ? '<div class="flight-progress">' +
-          '<div class="flight-progress-label"><span>Полёт на Оригами-Планере</span><strong>' + h.flightProgress + '%</strong></div>' +
+          '<div class="flight-progress-label"><span>' + (h.broom ? 'Полёт на метле' : 'Полёт на Оригами-Планере') + '</span><strong>' + h.flightProgress + '%</strong></div>' +
           '<div class="flight-progress-track"><i style="width:' + h.flightProgress + '%"></i></div>' +
           '<div class="flight-progress-speed">Скорость: ' + h.flightSpeed + ' · Уворачивайся от препятствий</div>' +
           '</div>'
@@ -800,7 +857,11 @@
         if (h.fog) extraHint += '<span class="hud-hint-warn">Лес Бабы Яги: не застревай в грязи</span>';
         if (h.wellPhase === 'descent') extraHint += '<span class="hud-hint-warn">Колодец: A/D — влево и вправо, Прыжок — планер</span>';
 
-        var keysPart = h.flight
+        var keysPart = isTouch
+          ? (h.flight
+              ? '<span><strong>▲ ▼</strong> Высота</span><span><strong>◀ ▶</strong> Скорость</span><span><strong>A</strong> Вверх</span>'
+              : '<span><strong>◀ ▶</strong> Ходить</span><span><strong>A</strong> Прыжок' + (h.canGlide ? ' / Планер' : '') + '</span><span><strong>✦</strong> Фонарик</span><span><strong>E</strong> Действие</span>')
+          : h.flight
           ? (isPad
               ? '<span><strong>L-Стик</strong> Высота / скорость</span><span><strong>[A]</strong> Потянуть вверх</span>'
               : '<span><strong>W/S или ↑/↓</strong> Высота</span><span><strong>A/D</strong> Скорость</span><span><strong>Пробел</strong> Вверх</span>')
@@ -826,7 +887,7 @@
                 (sel ? '➤ ' : '• ') + esc(c.label) + '</button>';
             }).join('') + '</div>';
           } else {
-            bottomPart = '<div class="dialogue-next">' + (isPad ? 'Нажми [A] чтобы продолжить ▾' : 'Пробел / Enter / Клик — дальше ▾') + '</div>';
+            bottomPart = '<div class="dialogue-next">' + (isTouch ? 'Коснись карты — дальше ▾' : (isPad ? 'Нажми [A] чтобы продолжить ▾' : 'Пробел / Enter / Клик — дальше ▾')) + '</div>';
           }
           dialogueHtml =
             '<div class="dialogue-wrap">' +
@@ -853,7 +914,7 @@
           '<h3 class="font-hand" style="margin:0;font-size:32px;font-weight:700;color:#2b180b">' + esc(h.newestPostcard.title) + '</h3>' +
           '<div style="font-size:12px;font-weight:700;color:#664529;margin:4px 0 12px">' + esc(h.newestPostcard.subtitle) + '</div>' +
           '<div class="sketch-paper" style="padding:14px;font-size:15px;font-style:italic;font-weight:600;color:#3a2414;line-height:1.5;text-align:left;margin-bottom:16px">' + esc(h.newestPostcard.text) + '</div>' +
-          '<button data-action="dismiss-postcard" class="cardboard-btn cardboard-btn-primary cardboard-btn-focused" style="padding:8px 24px;font-family:Caveat,cursive;font-size:24px;font-weight:700">Сохранить в альбом ' + (isPad ? '[A]' : '[Enter]') + '</button>' +
+          '<button data-action="dismiss-postcard" class="cardboard-btn cardboard-btn-primary cardboard-btn-focused" style="padding:8px 24px;font-family:Caveat,cursive;font-size:24px;font-weight:700">Сохранить в альбом ' + (isTouch ? '👆' : (isPad ? '[A]' : '[Enter]')) + '</button>' +
           '</div></div>';
       }
 
@@ -864,10 +925,11 @@
           tabBody =
             '<div class="pause-stack">' +
             '<div class="sketch-paper pause-summary">' +
-            '<div class="pause-summary-chapter">Мир ' + (h.worldIndex + 1) + ' из 4 · уровень ' + (h.chapterIndex + 1) + ' из ' + h.totalLevels + '</div>' +
+            '<div class="pause-summary-chapter">Мир ' + (h.worldIndex + 1) + ' из 5 · уровень ' + (h.chapterIndex + 1) + ' из ' + h.totalLevels + '</div>' +
             '<div class="pause-summary-title">' + esc(h.chapterTitle) + '</div>' +
             '<div class="pause-summary-meta">Сложность: ' + esc(DIFFICULTY_LABEL[h.difficulty]) + ' · Знаки: ' + h.sealsCollected + '/' + h.sealsRequired + ' · Сердца: ' + h.hp + '/3 · Жизни: ' + h.lives + '/' + h.maxLives + '</div>' +
             '<div class="pause-summary-note">После последней жизни появится «КОНЕЦ ИГРЫ», затем заставка и главное меню.</div>' +
+            '<div class="pause-summary-meta" style="margin-top:6px">' + (h.godmode ? '★ <strong>Бессмертие ВКЛ</strong> — введи код ещё раз, чтобы выключить' : 'Код разработчика: ' + cheatDotsHtml(ui.cheatPos || 0) + ' <span style="opacity:.65">(↓ ↑ ↑ ← ↓ ↓ → → ↑)</span>') + '</div>' +
             '</div>' +
             '<button data-action="resume" class="cardboard-btn cardboard-btn-primary pause-btn-lg' + (ui.menuFocus === 0 ? ' cardboard-btn-focused' : '') + '">▶ Продолжить сказку</button>' +
             '<button data-action="start-game" class="cardboard-btn pause-btn-sm' + (ui.menuFocus === 1 ? ' cardboard-btn-focused' : '') + '" style="color:#7d3129">Начать заново с первого уровня</button>' +
@@ -909,7 +971,14 @@
             '<div><strong>X / □ / RB</strong> — Меловой Фонарик</div>' +
             '<div><strong>Y / △ / B / ○</strong> — Говорить / Арка</div>' +
             '<div><strong>Start / Options</strong> — Пауза</div>' +
-            '</div></div>';
+            '</div>' +
+            (isTouch ? '<div class="sketch-paper controls-box" style="grid-column:1/-1">' +
+            '<div class="controls-box-title pad">📱 Тачскрин</div>' +
+            '<div><strong>◀ ▲ ▼ ▶</strong> — Движение и высота в полёте</div>' +
+            '<div><strong>A</strong> — Прыжок (удерживай для планера)</div>' +
+            '<div><strong>✦</strong> — Фонарик, <strong>E</strong> — действие, <strong>II</strong> — пауза</div>' +
+            '</div>' : '') +
+            '</div>';
         }
 
         pauseHtml =
@@ -946,6 +1015,7 @@
         '<div class="hud-badges">' +
         '<span class="hud-badge ' + (h.lanternReady >= 0.99 ? 'ready' : 'cooling') + '">🏮 Фонарик</span>' +
         (h.canGlide ? '<span class="hud-badge">🕊 Планер</span>' : '') +
+        (h.godmode ? '<span class="hud-badge" style="background:#8ee6b8" title="Бессмертие включено">★ GOD</span>' : '') +
         '</div>' +
         '</div>' +
         bossHtml +
@@ -958,6 +1028,7 @@
         '</div>' +
         bannerHtml +
         toastHtml +
+        windHtml +
         burningHtml +
         flightHtml +
         hintsHtml +
@@ -1006,6 +1077,8 @@
     }
 
     engine.start();
+    // Exposed for automated on-device testing; harmless in production.
+    window.__gameEngine = engine;
     if (window.location.hash === '#menu') {
       engine.skipSplash();
     }

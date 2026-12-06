@@ -240,6 +240,78 @@ var CardboardGame = (() => {
       perc: "kick"
     },
     {
+      name: "Угольная опушка",
+      bpm: 64,
+      root: 130.81,
+      scale: PHRYGIAN,
+      cutoff: 1700,
+      echo: 0.4,
+      density: 0.35,
+      seed: 101,
+      chords: [0, 1, 4, 5],
+      lead: { wave: "sine", peak: 0.13, attack: 0.03, release: 0.8, octave: 1 },
+      bass: { wave: "sine", peak: 0.18, attack: 0.05, release: 0.6, pattern: "walk" },
+      perc: "drip"
+    },
+    {
+      name: "Перепутанные тропы",
+      bpm: 70,
+      root: 116.54,
+      scale: HARMONIC,
+      cutoff: 2000,
+      echo: 0.3,
+      density: 0.4,
+      seed: 103,
+      chords: [0, 5, 3, 4],
+      lead: { wave: "triangle", peak: 0.12, attack: 0.02, release: 0.5, octave: 1 },
+      bass: { wave: "triangle", peak: 0.15, attack: 0.02, release: 0.3, pattern: "pulse" },
+      perc: "tick"
+    },
+    {
+      name: "Лестница наизнанку",
+      bpm: 84,
+      root: 146.83,
+      scale: MINOR,
+      cutoff: 2600,
+      echo: 0.25,
+      density: 0.5,
+      seed: 107,
+      chords: [0, 3, 5, 4],
+      lead: { wave: "triangle", peak: 0.13, attack: 0.01, release: 0.4, octave: 1 },
+      bass: { wave: "sine", peak: 0.17, attack: 0.01, release: 0.3, pattern: "walk" },
+      perc: "tick"
+    },
+    {
+      name: "Полёт на метле",
+      bpm: 150,
+      root: 196,
+      scale: MINOR,
+      cutoff: 4200,
+      echo: 0.15,
+      density: 0.7,
+      seed: 109,
+      chords: [0, 5, 6, 4],
+      lead: { wave: "sawtooth", peak: 0.05, attack: 0.004, release: 0.12, octave: 1 },
+      bass: { wave: "sawtooth", peak: 0.06, attack: 0.003, release: 0.07, pattern: "drive" },
+      arp: { wave: "square", peak: 0.022, attack: 0.002, release: 0.04 },
+      perc: "kick"
+    },
+    {
+      name: "Логово Ведьмы",
+      bpm: 140,
+      root: 110,
+      scale: PHRYGIAN,
+      cutoff: 2800,
+      echo: 0.3,
+      density: 0.66,
+      seed: 113,
+      chords: [0, 1, 4, 5],
+      lead: { wave: "sawtooth", peak: 0.055, attack: 0.005, release: 0.14, octave: 1 },
+      bass: { wave: "sawtooth", peak: 0.065, attack: 0.003, release: 0.08, pattern: "drive" },
+      arp: { wave: "square", peak: 0.022, attack: 0.002, release: 0.04 },
+      perc: "kick"
+    },
+    {
       name: "Заставка",
       bpm: 76,
       root: 174.61,
@@ -334,7 +406,7 @@ var CardboardGame = (() => {
     startTrack(index) {
       const ctx = this.ctx;
       const out = this.out;
-      const def = TRACKS[index] ?? TRACKS[13];
+      const def = TRACKS[index] ?? TRACKS[18];
       const now = ctx.currentTime;
       const bus = ctx.createGain();
       bus.gain.setValueAtTime(1e-4, now);
@@ -707,6 +779,7 @@ var CardboardGame = (() => {
         leviathan: 165,
         tailor: 290,
         yaga: 245,
+        witch: 200,
         narrator: 410
       };
       const base = pitchMap[speaker] || 420;
@@ -2867,6 +2940,454 @@ var CardboardGame = (() => {
       bossVictoryDialogueId: "ch4_matryona_healed"
     };
   }
+  // ==== Мир V: Угольный макет ведьмы ====
+  function w5makeEnemy(id, kind, x, y, patrolRange, speed, hp) {
+    const flying = kind === "paper_crow" || kind === "paper_moth" || kind === "shadow_bat";
+    const armored = kind === "folded_spider" || kind === "shadow_bat" || kind === "paper_crow" || kind === "mud_blob";
+    const h = hp || (armored ? 2 : 1);
+    return {
+      id, kind, x, y, w: flying ? 46 : 40, h: flying ? 34 : 38,
+      originX: x, originY: y, patrolRange, speed, dir: 1,
+      stunTimer: 0, hp: h, maxHp: h, purified: false, animPhase: x * 0.013
+    };
+  }
+  function w5spikes(id, x, y, w, period, phase) {
+    return { id, x, y, w, h: 24, kind: "spikes", period, phase: phase || 0, active: true };
+  }
+  function w5rock(id, x, bottomY, interval, delay) {
+    return { id, x, y: 120, topY: 120, bottomY, vy: 0, state: "hanging", timer: delay, interval };
+  }
+  function w5crooked(props, x, y, scale) {
+    props.push({ kind: "crooked_tree", x, y, scale: scale || 1, layer: "mid" });
+  }
+  function w5storm(props, x, y, scale) {
+    props.push({ kind: "storm_cloud", x, y, scale: scale || 1, layer: "far" });
+  }
+  function w5lamp(props, x, y) {
+    props.push({ kind: "lantern_post", x, y, scale: 0.8, layer: "play" });
+  }
+  function w5glow(props, x, y, scale) {
+    props.push({ kind: "glow_shroom", x, y, scale: scale || 0.9, layer: "play" });
+  }
+  function w5ground(platforms, id, x, y, w) {
+    platforms.push({ id, x, y, w, h: 860 - y, kind: "ground", colorTheme: "bark", hasBrads: true, hasTape: true });
+  }
+  function w5shroom(platforms, id, x, floorY) {
+    platforms.push({ id, x, y: floorY - 46, w: 84, h: 46, kind: "mushroom" });
+  }
+  function w5ledge(platforms, id, x, y, w, sketch) {
+    const p = { id, x, y, w, h: 26, kind: "branch", colorTheme: "bark", hasTape: true };
+    if (sketch) { p.sketch = true; p.altX = sketch[0]; p.altY = sketch[1]; }
+    platforms.push(p);
+  }
+
+  function buildCharAsh() {
+    const platforms = [];
+    const hazards = [];
+    const enemies = [];
+    const collectibles = [];
+    const props = [];
+    const falling = [];
+    w5ground(platforms, "ash_f0", 0, 600, 520);
+    props.push({ kind: "signpost", x: 250, y: 600, scale: 0.9, layer: "play", text: "Макет ведьмы. Иди →" });
+    w5lamp(props, 120, 600);
+    w5crooked(props, 60, 600, 1);
+    w5glow(props, 400, 600, 0.9);
+    hazards.push({ id: "ash_pit0", x: 520, y: 730, w: 150, h: 65, kind: "ink_puddle" });
+    w5ground(platforms, "ash_f1", 670, 600, 480);
+    hazards.push(w5spikes("ash_sp1", 800, 576, 100, 1.7, 0));
+    enemies.push(w5makeEnemy("ash_e_bat1", "shadow_bat", 950, 350, 80, 120));
+    w5shroom(platforms, "ash_m1", 700, 600);
+    w5ledge(platforms, "ash_l1", 770, 430, 170);
+    collectibles.push({ id: "ash_star1", kind: "star", x: 855, y: 395, collected: false, bobPhase: 0.3 });
+    w5crooked(props, 700, 600, 0.9);
+    platforms.push({ id: "ash_chalk1", x: 1180, y: 540, w: 90, h: 24, kind: "chalk", colorTheme: "birch" });
+    hazards.push({ id: "ash_pit1", x: 1150, y: 730, w: 160, h: 65, kind: "ink_puddle" });
+    w5ground(platforms, "ash_f2", 1310, 600, 460);
+    enemies.push(w5makeEnemy("ash_e_sp1", "folded_spider", 1500, 562, 45, 104));
+    hazards.push({ id: "ash_th1", x: 1600, y: 577, w: 60, h: 23, kind: "bramble" });
+    w5shroom(platforms, "ash_m2", 1330, 600);
+    w5ledge(platforms, "ash_l2", 1410, 425, 180, [1530, 425]);
+    collectibles.push({ id: "ash_seal1", kind: "seal", x: 1500, y: 390, collected: false, bobPhase: 1.1 });
+    w5crooked(props, 1450, 600, 1.1);
+    w5storm(props, 400, 110, 1);
+    hazards.push({ id: "ash_pit2", x: 1770, y: 730, w: 160, h: 65, kind: "ink_puddle" });
+    platforms.push({ id: "ash_mv1", x: 1830, y: 585, w: 110, h: 26, kind: "moving", colorTheme: "birch", moveAxis: "x", moveRange: 55, moveSpeed: 1.5, movePhase: 0, originX: 1830, originY: 585, hasTape: true });
+    w5ground(platforms, "ash_f3", 1980, 600, 460);
+    enemies.push(w5makeEnemy("ash_e_mud1", "mud_blob", 2100, 562, 40, 92));
+    enemies.push(w5makeEnemy("ash_e_mud2", "mud_blob", 2300, 562, 40, 96));
+    hazards.push(w5spikes("ash_sp3", 2200, 576, 90, 1.9, 0.5));
+    w5shroom(platforms, "ash_m3", 2000, 600);
+    w5ledge(platforms, "ash_l3", 2080, 430, 180);
+    collectibles.push({ id: "ash_star3", kind: "star", x: 2170, y: 395, collected: false, bobPhase: 1.9 });
+    w5crooked(props, 2150, 600, 1);
+    w5lamp(props, 2400, 600);
+    hazards.push({ id: "ash_pit3", x: 2440, y: 730, w: 160, h: 65, kind: "ink_puddle" });
+    platforms.push({ id: "ash_fold1", x: 2450, y: 570, w: 100, h: 25, kind: "folding", colorTheme: "birch", foldState: "solid", foldTimer: 0, foldAngle: 0, hasTape: true });
+    w5ground(platforms, "ash_f4", 2600, 600, 500);
+    enemies.push(w5makeEnemy("ash_e_crow4", "paper_crow", 2800, 380, 90, 132));
+    enemies.push(w5makeEnemy("ash_e_bat4", "shadow_bat", 2950, 340, 85, 128));
+    w5shroom(platforms, "ash_m4", 2630, 600);
+    w5ledge(platforms, "ash_l4", 2710, 430, 180);
+    collectibles.push({ id: "ash_seal2", kind: "seal", x: 2800, y: 395, collected: false, bobPhase: 0.7 });
+    falling.push(w5rock("ash_rock4", 2900, 600, 3.2, 1));
+    w5crooked(props, 2750, 600, 1.15);
+    w5storm(props, 1200, 90, 1.1);
+    hazards.push({ id: "ash_pit4", x: 3100, y: 730, w: 180, h: 65, kind: "ink_puddle" });
+    platforms.push({ id: "ash_chalk2", x: 3110, y: 540, w: 90, h: 24, kind: "chalk", colorTheme: "birch", sketch: true, altX: 3110, altY: 490 });
+    w5ground(platforms, "ash_f5", 3280, 600, 480);
+    hazards.push(w5spikes("ash_sp5", 3400, 576, 100, 1.6, 0.3));
+    enemies.push(w5makeEnemy("ash_e_sp5", "folded_spider", 3550, 562, 42, 108));
+    enemies.push(w5makeEnemy("ash_e_bat5", "shadow_bat", 3620, 350, 80, 130));
+    w5shroom(platforms, "ash_m5", 3310, 600);
+    w5ledge(platforms, "ash_l5", 3390, 430, 170);
+    collectibles.push({ id: "ash_star5", kind: "star", x: 3475, y: 395, collected: false, bobPhase: 2.6 });
+    w5crooked(props, 3450, 600, 1);
+    hazards.push({ id: "ash_pit5", x: 3760, y: 730, w: 180, h: 65, kind: "ink_puddle" });
+    platforms.push({ id: "ash_mv2", x: 3770, y: 580, w: 110, h: 26, kind: "moving", colorTheme: "birch", moveAxis: "x", moveRange: 60, moveSpeed: 1.6, movePhase: 1, originX: 3770, originY: 580, hasTape: true });
+    w5ground(platforms, "ash_f6", 3940, 600, 500);
+    enemies.push(w5makeEnemy("ash_e_mud6a", "mud_blob", 4100, 562, 38, 100));
+    enemies.push(w5makeEnemy("ash_e_mud6b", "mud_blob", 4300, 562, 38, 104));
+    w5shroom(platforms, "ash_m6", 3970, 600);
+    w5ledge(platforms, "ash_l6", 4050, 420, 190, [3960, 420]);
+    collectibles.push({ id: "ash_pc", kind: "postcard", postcardId: "pc_char1", x: 4145, y: 372, collected: false, bobPhase: 0.4 });
+    w5glow(props, 4200, 600, 1);
+    w5storm(props, 2000, 120, 0.9);
+    hazards.push({ id: "ash_pit6", x: 4440, y: 730, w: 180, h: 65, kind: "ink_puddle" });
+    platforms.push({ id: "ash_fold2", x: 4450, y: 570, w: 100, h: 25, kind: "folding", colorTheme: "birch", foldState: "solid", foldTimer: 0, foldAngle: 0, hasTape: true });
+    w5ground(platforms, "ash_f7", 4620, 600, 520);
+    enemies.push(w5makeEnemy("ash_e_crow7a", "paper_crow", 4800, 360, 85, 134));
+    enemies.push(w5makeEnemy("ash_e_crow7b", "paper_crow", 4980, 300, 85, 138));
+    enemies.push(w5makeEnemy("ash_e_sp7", "folded_spider", 4900, 562, 40, 112));
+    w5shroom(platforms, "ash_m7", 4650, 600);
+    w5ledge(platforms, "ash_l7", 4730, 430, 170);
+    collectibles.push({ id: "ash_star7", kind: "star", x: 4815, y: 395, collected: false, bobPhase: 3.4 });
+    falling.push(w5rock("ash_rock7", 5000, 600, 3, 1.5));
+    w5crooked(props, 4780, 600, 1.2);
+    w5lamp(props, 5100, 600);
+    hazards.push({ id: "ash_pit7", x: 5140, y: 730, w: 160, h: 65, kind: "ink_puddle" });
+    platforms.push({ id: "ash_chalk3", x: 5150, y: 540, w: 90, h: 24, kind: "chalk", colorTheme: "birch" });
+    w5ground(platforms, "ash_f8", 5320, 600, 580);
+    enemies.push(w5makeEnemy("ash_e_bat8", "shadow_bat", 5550, 340, 90, 136));
+    enemies.push(w5makeEnemy("ash_e_sp8", "folded_spider", 5650, 562, 40, 116));
+    collectibles.push({ id: "ash_star8", kind: "star", x: 5500, y: 500, collected: false, bobPhase: 4 });
+    w5storm(props, 2800, 100, 1.2);
+    w5storm(props, 3600, 130, 1);
+    w5storm(props, 4400, 95, 1.1);
+    w5storm(props, 5200, 125, 0.9);
+    props.push({ kind: "hanging_moon", x: 1000, y: 120, scale: 0.9, layer: "far", stringLen: 150 });
+    props.push({ kind: "hanging_star", x: 3000, y: 100, scale: 0.8, layer: "far", stringLen: 120 });
+    props.push({ kind: "hanging_star", x: 5000, y: 110, scale: 0.85, layer: "far", stringLen: 130 });
+    return {
+      index: 13, worldIndex: 4, stageInWorld: 1,
+      roman: "Мир V / Уровень 1",
+      title: "Угольная опушка",
+      subtitle: "Серый макет ведьмы: ветер, туман и живые тени",
+      worldWidth: 6600, worldHeight: 860,
+      spawnX: 70, spawnY: 520,
+      skyTop: "#141417", skyBottom: "#3a3a40",
+      ambientTint: "rgba(40, 40, 46, 0.2)",
+      fog: true, charcoal: true, wind: true, redraw: true,
+      falling,
+      sealsRequired: 2,
+      introDialogueId: "ch5_ash_intro",
+      platforms, windDrafts: [], hazards, enemies, collectibles, npcs: [],
+      checkpoints: [
+        { id: "ash_cp1", x: 1370, y: 600, activated: false, name: "Почерневший пень" },
+        { id: "ash_cp2", x: 2660, y: 600, activated: false, name: "Пепельный привал" }
+      ],
+      portal: { x: 5750, y: 482, w: 96, h: 118, label: "В Перепутанные тропы" },
+      props
+    };
+  }
+
+  function buildCharTrails() {
+    const platforms = [];
+    const hazards = [];
+    const enemies = [];
+    const collectibles = [];
+    const props = [];
+    const falling = [];
+    // Hub
+    w5ground(platforms, "tra_hub", 2200, 600, 700);
+    props.push({ kind: "signpost", x: 2330, y: 600, scale: 0.9, layer: "play", text: "Три тропы — три Знака" });
+    w5lamp(props, 2260, 600);
+    w5shroom(platforms, "tra_hub_m", 2750, 600);
+    w5crooked(props, 2650, 600, 1.1);
+    w5storm(props, 600, 110, 1);
+    w5storm(props, 1400, 95, 1.1);
+    w5storm(props, 2200, 120, 0.9);
+    w5storm(props, 3000, 100, 1.2);
+    w5storm(props, 3800, 115, 1);
+    w5storm(props, 4600, 105, 1.1);
+    // West branch
+    w5ground(platforms, "tra_w1", 1500, 600, 600);
+    hazards.push(w5spikes("tra_wsp", 1700, 576, 90, 1.7, 0.2));
+    enemies.push(w5makeEnemy("tra_e_wsp", "folded_spider", 1900, 562, 42, 106));
+    hazards.push({ id: "tra_pit_w0", x: 2100, y: 730, w: 100, h: 65, kind: "ink_puddle" });
+    w5ground(platforms, "tra_w2", 750, 600, 650);
+    enemies.push(w5makeEnemy("tra_e_wb1", "shadow_bat", 950, 360, 85, 124));
+    enemies.push(w5makeEnemy("tra_e_wb2", "shadow_bat", 1200, 300, 85, 128));
+    w5shroom(platforms, "tra_w_m", 800, 600);
+    w5ledge(platforms, "tra_w_l", 880, 425, 180, [990, 425]);
+    collectibles.push({ id: "tra_seal_w", kind: "seal", x: 970, y: 390, collected: false, bobPhase: 1.1 });
+    hazards.push({ id: "tra_pit_w1", x: 1400, y: 730, w: 100, h: 65, kind: "ink_puddle" });
+    w5crooked(props, 900, 600, 1);
+    w5crooked(props, 1650, 600, 1.15);
+    // East branch
+    w5ground(platforms, "tra_e1", 3000, 600, 500);
+    hazards.push({ id: "tra_mud_e1", x: 3200, y: 574, w: 90, h: 62, kind: "mud" });
+    enemies.push(w5makeEnemy("tra_e_eb", "mud_blob", 3350, 562, 36, 98));
+    hazards.push({ id: "tra_pit_e0", x: 2900, y: 730, w: 100, h: 65, kind: "ink_puddle" });
+    w5ground(platforms, "tra_e2", 3600, 600, 700);
+    hazards.push(w5spikes("tra_esp", 3900, 576, 100, 1.6, 0.6));
+    enemies.push(w5makeEnemy("tra_e_ec", "paper_crow", 4050, 360, 85, 132));
+    w5shroom(platforms, "tra_e_m", 3630, 600);
+    w5ledge(platforms, "tra_e_l", 3710, 425, 180, [3820, 425]);
+    collectibles.push({ id: "tra_seal_e", kind: "seal", x: 3800, y: 390, collected: false, bobPhase: 0.7 });
+    hazards.push({ id: "tra_pit_e1", x: 3500, y: 730, w: 100, h: 65, kind: "ink_puddle" });
+    w5crooked(props, 3750, 600, 1.05);
+    w5lamp(props, 4250, 600);
+    // Dead-end reward nook
+    w5ground(platforms, "tra_e3", 4400, 600, 500);
+    enemies.push(w5makeEnemy("tra_e_nb", "shadow_bat", 4650, 340, 80, 130));
+    enemies.push(w5makeEnemy("tra_e_ns", "folded_spider", 4700, 562, 38, 110));
+    collectibles.push({ id: "tra_star_e", kind: "star", x: 4650, y: 500, collected: false, bobPhase: 2.2 });
+    hazards.push({ id: "tra_pit_e2", x: 4300, y: 730, w: 100, h: 65, kind: "ink_puddle" });
+    // North route from the hub
+    w5ledge(platforms, "tra_n_mid", 2580, 430, 190, [2580, 385]);
+    platforms.push({ id: "tra_lift", x: 2820, y: 335, w: 110, h: 26, kind: "moving", colorTheme: "birch", moveAxis: "y", moveRange: 85, moveSpeed: 1.4, movePhase: 0, originX: 2820, originY: 335, hasTape: true });
+    w5ledge(platforms, "tra_n_top", 2000, 300, 400, [2000, 255]);
+    collectibles.push({ id: "tra_seal_n", kind: "seal", x: 2200, y: 265, collected: false, bobPhase: 1.9 });
+    collectibles.push({ id: "tra_star_n", kind: "star", x: 2320, y: 265, collected: false, bobPhase: 2.6 });
+    enemies.push(w5makeEnemy("tra_e_nb1", "shadow_bat", 2150, 180, 90, 126));
+    enemies.push(w5makeEnemy("tra_e_nb2", "paper_crow", 2350, 160, 90, 130));
+    falling.push(w5rock("tra_rock_hub", 2500, 600, 4.2, 1.2));
+    falling.push(w5rock("tra_rock_e", 3950, 600, 3.6, 2));
+    collectibles.push({ id: "tra_star_hub", kind: "star", x: 2450, y: 500, collected: false, bobPhase: 0.4 });
+    props.push({ kind: "hanging_moon", x: 1800, y: 120, scale: 0.85, layer: "far", stringLen: 140 });
+    return {
+      index: 14, worldIndex: 4, stageInWorld: 2,
+      roman: "Мир V / Уровень 2",
+      title: "Перепутанные тропы",
+      subtitle: "Три тропы, три Знака — порядок выбираешь ты",
+      worldWidth: 5600, worldHeight: 860,
+      spawnX: 2450, spawnY: 520,
+      skyTop: "#121316", skyBottom: "#38383e",
+      ambientTint: "rgba(40, 40, 46, 0.22)",
+      fog: true, charcoal: true, wind: true, redraw: true,
+      falling,
+      sealsRequired: 3,
+      introDialogueId: "ch5_trails_intro",
+      platforms, windDrafts: [], hazards, enemies, collectibles, npcs: [],
+      checkpoints: [
+        { id: "tra_cp1", x: 2260, y: 600, activated: false, name: "Развилка" },
+        { id: "tra_cp2", x: 3650, y: 600, activated: false, name: "Восточная тропа" }
+      ],
+      portal: { x: 2520, y: 482, w: 96, h: 118, label: "К Лестнице наизнанку" },
+      props
+    };
+  }
+
+  function buildCharStairs() {
+    const platforms = [];
+    const hazards = [];
+    const enemies = [];
+    const collectibles = [];
+    const props = [];
+    const falling = [];
+    // Bottom route left -> right
+    w5ground(platforms, "st_f0", 0, 600, 600);
+    props.push({ kind: "signpost", x: 250, y: 600, scale: 0.9, layer: "play", text: "Выход — наверху слева" });
+    w5lamp(props, 120, 600);
+    hazards.push({ id: "st_pit0", x: 600, y: 730, w: 150, h: 65, kind: "ink_puddle" });
+    w5ground(platforms, "st_f1", 750, 600, 600);
+    hazards.push(w5spikes("st_sp1", 950, 576, 90, 1.7, 0));
+    enemies.push(w5makeEnemy("st_e_sp1", "folded_spider", 1100, 562, 42, 108));
+    w5crooked(props, 850, 600, 1);
+    hazards.push({ id: "st_pit1", x: 1350, y: 730, w: 150, h: 65, kind: "ink_puddle" });
+    w5ground(platforms, "st_f2", 1500, 600, 600);
+    enemies.push(w5makeEnemy("st_e_b2a", "shadow_bat", 1700, 360, 85, 128));
+    enemies.push(w5makeEnemy("st_e_m2", "mud_blob", 1900, 562, 38, 100));
+    w5crooked(props, 1650, 600, 1.1);
+    hazards.push({ id: "st_pit2", x: 2100, y: 730, w: 150, h: 65, kind: "ink_puddle" });
+    w5ground(platforms, "st_f3", 2250, 600, 650);
+    enemies.push(w5makeEnemy("st_e_c3", "paper_crow", 2600, 360, 85, 132));
+    hazards.push(w5spikes("st_sp3", 2700, 576, 90, 1.6, 0.4));
+    w5shroom(platforms, "st_m3", 2280, 600);
+    w5ledge(platforms, "st_l3", 2360, 425, 180);
+    collectibles.push({ id: "st_seal1", kind: "seal", x: 2450, y: 390, collected: false, bobPhase: 1.1 });
+    w5lamp(props, 2850, 600);
+    // Climb at the right edge
+    w5ground(platforms, "st_climb", 2900, 600, 500);
+    w5shroom(platforms, "st_mc", 2950, 600);
+    w5ledge(platforms, "st_lc", 3050, 430, 170, [3050, 385]);
+    platforms.push({ id: "st_lift", x: 3260, y: 330, w: 110, h: 26, kind: "moving", colorTheme: "birch", moveAxis: "y", moveRange: 90, moveSpeed: 1.5, movePhase: 0, originX: 3260, originY: 330, hasTape: true });
+    w5ledge(platforms, "st_top0", 3150, 220, 400);
+    enemies.push(w5makeEnemy("st_e_tb", "shadow_bat", 3300, 130, 80, 128));
+    w5storm(props, 600, 110, 1);
+    w5storm(props, 1400, 95, 1.1);
+    w5storm(props, 2200, 120, 0.9);
+    w5storm(props, 3000, 100, 1.2);
+    // Top traverse right -> left across lantern-lit chalk
+    let ci = 0;
+    for (let x = 3000; x >= 350; x -= 150) {
+      const y = 190 + (ci % 2 === 0 ? 0 : 26);
+      const p = { id: "st_chalk_" + ci, x, y, w: 110, h: 24, kind: "chalk", colorTheme: "birch" };
+      if (ci % 6 === 2) { p.sketch = true; p.altX = x; p.altY = y - 45; }
+      platforms.push(p);
+      ci++;
+    }
+    collectibles.push({ id: "st_seal2", kind: "seal", x: 1600, y: 150, collected: false, bobPhase: 0.7 });
+    collectibles.push({ id: "st_seal3", kind: "seal", x: 700, y: 150, collected: false, bobPhase: 1.9 });
+    collectibles.push({ id: "st_star_top", kind: "star", x: 2300, y: 145, collected: false, bobPhase: 2.6 });
+    enemies.push(w5makeEnemy("st_e_tb1", "shadow_bat", 2400, 100, 90, 132));
+    enemies.push(w5makeEnemy("st_e_tb2", "shadow_bat", 1200, 100, 90, 136));
+    enemies.push(w5makeEnemy("st_e_tc", "paper_crow", 1800, 90, 100, 138));
+    falling.push(w5rock("st_rock1", 2000, 200, 5, 2));
+    falling.push(w5rock("st_rock2", 1000, 200, 5.5, 3));
+    // Portal ground, top-left
+    w5ground(platforms, "st_exit", 150, 220, 300);
+    w5lamp(props, 200, 220);
+    props.push({ kind: "hanging_star", x: 1500, y: 100, scale: 0.8, layer: "far", stringLen: 120 });
+    return {
+      index: 15, worldIndex: 4, stageInWorld: 3,
+      roman: "Мир V / Уровень 3",
+      title: "Лестница наизнанку",
+      subtitle: "Направо по низу, наверх — и налево по меловым мостам",
+      worldWidth: 5400, worldHeight: 860,
+      spawnX: 70, spawnY: 520,
+      skyTop: "#101114", skyBottom: "#36363c",
+      ambientTint: "rgba(40, 40, 46, 0.22)",
+      fog: true, charcoal: true, wind: true, redraw: true,
+      falling,
+      sealsRequired: 3,
+      introDialogueId: "ch5_stairs_intro",
+      platforms, windDrafts: [], hazards, enemies, collectibles, npcs: [],
+      checkpoints: [
+        { id: "st_cp1", x: 2300, y: 600, activated: false, name: "Подножие лестницы" },
+        { id: "st_cp2", x: 3200, y: 220, activated: false, name: "Верхняя площадка" }
+      ],
+      portal: { x: 250, y: 102, w: 96, h: 118, label: "К метле ведьмы" },
+      props
+    };
+  }
+
+  function buildBroomFlight() {
+    const obstacles = [];
+    const lanes = [150, 330, 500, 240, 410, 570, 290, 180, 450];
+    const gapCenters = [230, 380, 480, 300, 420, 190, 350, 500];
+    for (let i = 0; i < 30; i++) {
+      const x = 820 + i * 340;
+      const y = lanes[i % lanes.length];
+      const phase = i * 0.77;
+      if (i % 7 === 2 || i % 7 === 6) {
+        const gapY = gapCenters[i % gapCenters.length];
+        const amp = i < 8 ? 0 : 24 + (i % 3) * 12;
+        obstacles.push({ id: "broom_gate_top_" + i, kind: "scissor_gate", x, y: -80, w: 58, h: gapY - 35, amplitude: amp, frequency: 1.1, phase });
+        obstacles.push({ id: "broom_gate_bottom_" + i, kind: "scissor_gate", x, y: gapY + 175, w: 58, h: 660 - gapY, amplitude: amp, frequency: 1.1, phase });
+      } else if (i % 7 === 0 || i % 7 === 5) {
+        obstacles.push({ id: "broom_flock_" + i, kind: "bird_flock", x, y, w: 132, h: 66, amplitude: 70 + (i % 3) * 13, frequency: 1.4 + i % 4 * 0.18, phase, driftX: 24 });
+      } else if (i % 7 === 3) {
+        obstacles.push({ id: "broom_cloud_" + i, kind: "ink_cloud", x, y, w: 150, h: 96, amplitude: 60, frequency: 1.2, phase, driftX: 18 });
+      } else {
+        obstacles.push({ id: "broom_branch_" + i, kind: "branch", x, y: i % 2 ? 85 : 600, w: 190, h: 48, amplitude: 22, frequency: 0.85, phase });
+      }
+    }
+    const collectibles = [];
+    for (let i = 0; i < 9; i++) {
+      collectibles.push({ id: "broom_star_" + i, kind: "star", x: 1150 + i * 1120, y: lanes[(i * 2 + 1) % lanes.length] - 38, collected: false, bobPhase: i * 0.63 });
+    }
+    collectibles.push({ id: "broom_postcard", kind: "postcard", postcardId: "pc_char2", x: 5900, y: 105, collected: false, bobPhase: 0.8 });
+    const props = [];
+    for (let i = 0; i < 14; i++) {
+      props.push({ kind: "storm_cloud", x: 300 + i * 820, y: 110 + (i % 3) * 90, scale: 0.85 + (i % 3) * 0.15, layer: "far" });
+      if (i % 3 === 0) props.push({ kind: "hanging_star", x: 640 + i * 820, y: 100, scale: 0.8, layer: "far", stringLen: 120 });
+    }
+    return {
+      index: 16, worldIndex: 4, stageInWorld: 4,
+      roman: "Мир V / Полёт",
+      title: "Метла ведьмы",
+      subtitle: "Весь уровень — полёт на метле сквозь угольное небо",
+      worldWidth: 11800, worldHeight: 880,
+      spawnX: 110, spawnY: 330,
+      skyTop: "#101013", skyBottom: "#33333a",
+      ambientTint: "rgba(44, 44, 52, 0.2)",
+      flight: true, broom: true, fog: true, charcoal: true, wind: true,
+      flightObstacles: obstacles,
+      sealsRequired: 0,
+      introDialogueId: "ch5_broom_intro",
+      platforms: [{ id: "broom_valley", x: -300, y: 715, w: 12700, h: 180, kind: "ground", colorTheme: "bark", hasGrass: false }],
+      windDrafts: [
+        { id: "broom_lift_1", x: 2500, y: 170, w: 360, h: 460, strength: 500, active: true, bellowsPhase: 0 },
+        { id: "broom_lift_2", x: 6600, y: 190, w: 350, h: 440, strength: 500, active: true, bellowsPhase: 1.4 },
+        { id: "broom_lift_3", x: 9600, y: 180, w: 330, h: 450, strength: 500, active: true, bellowsPhase: 2.4 }
+      ],
+      hazards: [], enemies: [], collectibles, npcs: [], checkpoints: [], props
+    };
+  }
+
+  function buildWitchLair() {
+    const platforms = [];
+    const hazards = [];
+    const enemies = [];
+    const collectibles = [];
+    const props = [];
+    const falling = [];
+    w5ground(platforms, "wl_run", 0, 600, 1000);
+    props.push({ kind: "signpost", x: 350, y: 600, scale: 0.9, layer: "play", text: "Логово Ведьмы →" });
+    w5lamp(props, 150, 600);
+    enemies.push(w5makeEnemy("wl_e_bat", "shadow_bat", 600, 380, 90, 132));
+    const arenaX = 1000;
+    const arenaWidth = 1860;
+    const floorY = 600;
+    platforms.push({ id: "wl_arena_floor", x: arenaX, y: floorY, w: arenaWidth + 40, h: 260, kind: "stage", colorTheme: "bark", hasTape: true, hasBrads: true });
+    const ledges = [[250, 475, 200, 370], [560, 400, 200, 0], [900, 475, 200, 780], [1150, 400, 200, 0]];
+    for (const [offset, y, width, alt] of ledges) {
+      const p = { id: "wl_ledge_" + offset, x: arenaX + offset, y, w: width, h: 28, kind: "stage", colorTheme: "birch", hasTape: true, hasBrads: true };
+      if (alt) { p.sketch = true; p.altX = arenaX + alt; p.altY = y; }
+      platforms.push(p);
+    }
+    platforms.push({ id: "wl_m1", x: arenaX + 150, y: floorY - 46, w: 84, h: 46, kind: "mushroom" });
+    platforms.push({ id: "wl_m2", x: arenaX + 1500, y: floorY - 46, w: 84, h: 46, kind: "mushroom" });
+    platforms.push({ id: "wl_chalk", x: arenaX + 700, y: 325, w: 150, h: 26, kind: "chalk", colorTheme: "birch" });
+    falling.push(w5rock("wl_rock1", arenaX + 400, floorY, 4.5, 1.2));
+    falling.push(w5rock("wl_rock2", arenaX + 1300, floorY, 5, 2.4));
+    enemies.push(w5makeEnemy("wl_e_b1", "shadow_bat", arenaX + 500, 340, 100, 130));
+    enemies.push(w5makeEnemy("wl_e_b2", "shadow_bat", arenaX + 1200, 300, 100, 134));
+    for (let i = 0; i < 6; i++) {
+      w5storm(props, arenaX + 100 + i * 320, 105 + (i % 3) * 40, 1 + (i % 2) * 0.2);
+      if (i % 2 === 0) w5lamp(props, arenaX + 160 + i * 320, floorY);
+      if (i % 3 === 0) w5glow(props, arenaX + 260 + i * 300, floorY, 0.9);
+    }
+    props.push({ kind: "hanging_moon", x: arenaX + 700, y: 110, scale: 1, layer: "far", stringLen: 150 });
+    collectibles.push({ id: "wl_star1", kind: "star", x: arenaX + 400, y: 420, collected: false, bobPhase: 0.5 });
+    collectibles.push({ id: "wl_star2", kind: "star", x: arenaX + 1300, y: 340, collected: false, bobPhase: 1.4 });
+    return {
+      index: 17, worldIndex: 4, stageInWorld: 5,
+      roman: "Мир V / Финал",
+      title: "Логово Ведьмы",
+      subtitle: "Зажги шесть узелков на шали — и выберись из макета",
+      worldWidth: arenaX + arenaWidth + 40, worldHeight: 860,
+      spawnX: 70, spawnY: 520,
+      skyTop: "#0e0e12", skyBottom: "#2e2e36",
+      ambientTint: "rgba(60, 40, 80, 0.22)",
+      fog: true, charcoal: true, wind: true, redraw: true,
+      falling,
+      sealsRequired: 0,
+      introDialogueId: undefined,
+      platforms, windDrafts: [], hazards, enemies, collectibles, npcs: [],
+      checkpoints: [{ id: "wl_cp", x: 850, y: 600, activated: false, name: "Порог логова" }],
+      props,
+      hasBoss: true,
+      bossKind: "witch",
+      bossArena: { x: arenaX, width: arenaWidth, groundY: floorY },
+      bossIntroDialogueId: "boss_witch_intro",
+      bossVictoryDialogueId: "boss_witch_win"
+    };
+  }
+
+
   function createChapters() {
     return [
       buildLevel1(),
@@ -2881,7 +3402,12 @@ var CardboardGame = (() => {
       buildDungeonLevel(),
       buildLevel7(),
       buildLevel8Final(),
-      buildBurningParkourLevel()
+      buildBurningParkourLevel(),
+      buildCharAsh(),
+      buildCharTrails(),
+      buildCharStairs(),
+      buildBroomFlight(),
+      buildWitchLair()
     ].map((chapter, index) => ({ ...chapter, index }));
   }
 
@@ -3315,7 +3841,28 @@ var CardboardGame = (() => {
       ctx.restore();
       crispLabels.push({ worldX: state.cameraX + scaledViewW * 0.5, worldY: state.cameraY + 58, text: "Карандашный набросок · цвет ещё не добавлен", bg: "#eee7d5" });
     }
-    drawNastya(ctx, palette, player, time);
+    if (chapter.charcoal) {
+      ctx.save();
+      ctx.globalCompositeOperation = "saturation";
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#5a5a5e";
+      ctx.fillRect(state.cameraX - 80, state.cameraY - 80, scaledViewW + 160, scaledViewH + 160);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = "#101014";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        const yy = state.cameraY + (i * 211 + time * 14) % (scaledViewH + 200) - 100;
+        ctx.beginPath();
+        ctx.moveTo(state.cameraX - 100, yy);
+        ctx.lineTo(state.cameraX + scaledViewW + 100, yy + 30);
+        ctx.stroke();
+      }
+      ctx.restore();
+      crispLabels.push({ worldX: state.cameraX + scaledViewW * 0.5, worldY: state.cameraY + 58, text: "Угольный макет ведьмы", bg: "#341e12" });
+    }
+    drawNastya(ctx, palette, player, time, chapter);
     for (const pulse of state.pulses) {
       ctx.save();
       ctx.strokeStyle = `rgba(255, 236, 158, ${pulse.alpha})`;
@@ -3338,6 +3885,21 @@ var CardboardGame = (() => {
     ctx.restore();
     if (chapter.fog) drawFog(ctx, bufW, bufH, time, state.cameraX);
     if (chapter.night || state.wellDark) drawNightMask(ctx, bufW, bufH, state, scale);
+    if (state.redrawFlash > 0) {
+      const ra = Math.min(1, state.redrawFlash);
+      ctx.save();
+      ctx.globalAlpha = 0.55 * ra;
+      ctx.strokeStyle = "#9a5fc0";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([14, 10]);
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.arc(bufW / 2, bufH / 2, 70 + i * 52 + time * 30 % 52, time * 2 + i, time * 2 + i + 4.4);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
     drawDioramaFrame(ctx, palette, bufW, bufH, chapter.worldIndex === 3 && !chapter.fog, chapter.ambientTint);
     ctx.restore();
     displayCtx.save();
@@ -5716,7 +6278,184 @@ var CardboardGame = (() => {
     void palette;
     ctx.restore();
   }
+  function drawBroom(ctx, player, time) {
+    ctx.save();
+    ctx.translate(0, -26);
+    ctx.rotate(-0.1 + Math.sin(time * 8) * 0.04);
+    ctx.strokeStyle = "#6b4a2c";
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-52, 8);
+    ctx.lineTo(46, -4);
+    ctx.stroke();
+    ctx.fillStyle = "#caa96e";
+    ctx.strokeStyle = "#4a3018";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-52, 8);
+    ctx.lineTo(-80, -8);
+    ctx.lineTo(-72, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#8a6a44";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-46, 2);
+    ctx.lineTo(-40, -12);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 240, 190, 0.75)";
+    for (let i = 0; i < 3; i++) {
+      const sx = -58 - (time * 150 + i * 34) % 80;
+      ctx.fillRect(sx, -2 + Math.sin(time * 7 + i * 2) * 6, 4, 4);
+    }
+    ctx.restore();
+  }
+  function drawWitchGuardian(ctx, palette, boss, time) {
+    ctx.save();
+    ctx.translate(boss.x, boss.y);
+    const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 150);
+    aura.addColorStop(0, boss.defeated ? "rgba(220,200,255,0.35)" : "rgba(110,70,160,0.4)");
+    aura.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 150, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.translate(0, Math.sin(time * 2.1) * 8);
+    ctx.save();
+    ctx.rotate(0.12 + Math.sin(time * 3) * 0.03);
+    ctx.strokeStyle = "#5a4028";
+    ctx.lineWidth = 9;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-95, 62);
+    ctx.lineTo(85, 46);
+    ctx.stroke();
+    ctx.fillStyle = "#a8875a";
+    ctx.strokeStyle = "#3a2a18";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-95, 62);
+    ctx.lineTo(-128, 44);
+    ctx.lineTo(-118, 76);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = boss.defeated ? "#4a4456" : "#23202c";
+    ctx.strokeStyle = "#0c0a10";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-20, -30);
+    ctx.lineTo(20, -30);
+    ctx.lineTo(38, 44);
+    ctx.lineTo(22, 34);
+    ctx.lineTo(10, 48);
+    ctx.lineTo(-4, 34);
+    ctx.lineTo(-18, 48);
+    ctx.lineTo(-30, 36);
+    ctx.lineTo(-40, 44);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    for (const side of [-1, 1]) {
+      const ang = side === 1 ? boss.armAngleR : boss.armAngleL;
+      ctx.save();
+      ctx.translate(side * 20, -18);
+      ctx.rotate(ang * 0.6 + side * 0.5);
+      ctx.strokeStyle = "#23202c";
+      ctx.lineWidth = 11;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(side * 44, 6);
+      ctx.stroke();
+      ctx.fillStyle = "#e8dcc2";
+      ctx.fillRect(side * 44 - 3, -2, 7, 16);
+      ctx.strokeStyle = "#2a2018";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(side * 44 - 3, -2, 7, 16);
+      ctx.restore();
+    }
+    ctx.fillStyle = "#c9b391";
+    ctx.strokeStyle = "#14100c";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, -52, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#b89f7e";
+    ctx.beginPath();
+    ctx.moveTo(12, -52);
+    ctx.lineTo(26, -44);
+    ctx.lineTo(11, -42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = boss.defeated ? "#3d3450" : "#191420";
+    ctx.strokeStyle = "#14100c";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-30, -62);
+    ctx.lineTo(6, -118);
+    ctx.lineTo(14, -66);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#191420";
+    ctx.beginPath();
+    ctx.ellipse(0, -64, 34, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#7a4fc0";
+    ctx.fillRect(-24, -72, 48, 7);
+    if (boss.defeated) {
+      ctx.strokeStyle = "#14100c";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(-8, -54, 4, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(8, -54, 4, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -44, 5, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#c77dff";
+      if (Math.sin(time * 6) > -0.96) {
+        ctx.beginPath();
+        ctx.arc(-8, -54, 3.4, 0, Math.PI * 2);
+        ctx.arc(8, -54, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = "#14100c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -40, 5, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = time * 1.4 + i * Math.PI * 2 / 5;
+      ctx.save();
+      ctx.translate(Math.cos(a) * 78, Math.sin(a) * 52 - 10);
+      ctx.rotate(a + time);
+      ctx.fillStyle = "#2e2e34";
+      ctx.strokeStyle = "#0c0c10";
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-7, -7, 14, 14);
+      ctx.strokeRect(-7, -7, 14, 14);
+      ctx.restore();
+    }
+    void palette;
+    ctx.restore();
+  }
   function drawGuardian(ctx, palette, boss, time) {
+    if (boss.kind === "witch") {
+      drawWitchGuardian(ctx, palette, boss, time);
+      return;
+    }
     if (boss.kind === "spider") {
       drawSpiderGuardian(ctx, palette, boss, time);
       return;
@@ -6141,7 +6880,7 @@ var CardboardGame = (() => {
       ctx.restore();
     }
   }
-  function drawNastya(ctx, _palette, player, time) {
+  function drawNastya(ctx, _palette, player, time, chapter) {
     const cx = player.x + player.w / 2;
     const bottomY = player.y + player.h;
     ctx.save();
@@ -6165,6 +6904,9 @@ var CardboardGame = (() => {
       ctx.fill();
     }
     if (player.gliding) {
+      if (chapter && chapter.broom) {
+        drawBroom(ctx, player, time);
+      } else {
       ctx.save();
       ctx.translate(0, -64);
       const flutter = Math.sin(time * 12) * 0.05;
@@ -6201,6 +6943,7 @@ var CardboardGame = (() => {
       ctx.lineTo(14, 10);
       ctx.stroke();
       ctx.restore();
+      }
     }
     const absScaleX = Math.abs(player.visualScaleX);
     const runBob = player.onGround && Math.abs(player.vx) > 25 ? Math.abs(Math.sin(player.runCycle)) * 4 : 0;
@@ -6549,6 +7292,22 @@ var CardboardGame = (() => {
       text: "«Даже если сцена сгорит, бумага запомнит рисунок. Возьми новый мелок и начни с первой тропинки. Пока есть руки, которые рисуют, сказка не закончится».",
       illustration: "theater"
     },
+    pc_char1: {
+      id: "pc_char1",
+      chapter: 14,
+      title: "Открытка №14: «Уголь не врёт»",
+      subtitle: "Найдена на Угольной опушке",
+      text: "«Первый набросок всегда делают углем: его легко стереть и начать заново. Не бойся черновиков — бойся пустого листа».",
+      illustration: "cottage"
+    },
+    pc_char2: {
+      id: "pc_char2",
+      chapter: 17,
+      title: "Открытка №15: «Выше туч»",
+      subtitle: "Найдена во время полёта на метле",
+      text: "«Сверху даже самый страшный лес похож на рисунок. Запомни это, когда станет страшно: ты всегда больше, чем твой страх».",
+      illustration: "marsh"
+    },
     pc_theater: {
       id: "pc_theater",
       chapter: 12,
@@ -6864,10 +7623,10 @@ var CardboardGame = (() => {
     },
     ch4_burning_escape: {
       id: "ch4_burning_escape",
-      triggerFinale: true,
+      triggerVictory: true,
       lines: [
-        { speaker: "narrator", speakerName: "Спасение", text: "Настя перепрыгнула последнюю горящую балку и выбежала на свежий воздух. За её спиной сцена рассыпалась в искры, но уцелевшие краски полетели вслед за ней." },
-        { speaker: "nastya", speakerName: "Настя", text: "Мы выбрались! Матрёна, Фёдор, Аркадий... Кажется, это было самое длинное приключение в моей жизни. И самое любимое." }
+        { speaker: "narrator", speakerName: "Спасение", text: "Настя перепрыгнула последнюю горящую балку и выбежала из огня. Но вместо свежего воздуха её встретила серая бумага: краски сгорели, и она упала прямо на чужой макет." },
+        { speaker: "nastya", speakerName: "Настя", text: "Где это я? Всё серое, нарисовано углем... Стоп. Этот почерк я узнаю. Это макет Ведьмы!" }
       ]
     },
     ch3_dungeon_intro: {
@@ -6987,6 +7746,51 @@ var CardboardGame = (() => {
         { speaker: "tailor", speakerName: "Теневой Портной", text: "Свет... не режет. Он согревает. Алая Нить твоя. Пожалуйста, скажи Матрёне, что я ждал вместе с ней." },
         { speaker: "nastya", speakerName: "Настя", text: "Скажу. Осталось войти в Театр Теней и помочь самой Матрёне." }
       ]
+    },
+    ch5_ash_intro: {
+      id: "ch5_ash_intro",
+      lines: [
+        { speaker: "narrator", speakerName: "Угольный макет", text: "Ни ярких красок, ни тёплой лампы. Только старая бумага, угольные штрихи и туман, в котором что-то шуршит." },
+        { speaker: "nastya", speakerName: "Настя", text: "Ведьма нарисовала этот макет, чтобы я заблудилась. Но уголь можно стереть! Пройду опушку, найду Знаки и выберусь отсюда." },
+        { speaker: "narrator", speakerName: "Угольный макет", text: "Ветер зашелестел бумагой. Где-то впереди скрипнула кисть: Ведьма уже перерисовывала тропинки." }
+      ]
+    },
+    ch5_trails_intro: {
+      id: "ch5_trails_intro",
+      lines: [
+        { speaker: "narrator", speakerName: "Перепутанные тропы", text: "Три тропинки разбегались от старой развилки. Ни одна не выглядела главной — и каждая прятала свой Знак." },
+        { speaker: "nastya", speakerName: "Настя", text: "Значит, обойду все три и вернусь сюда. Ведьма любит путать, но я люблю доводить дело до конца!" }
+      ]
+    },
+    ch5_stairs_intro: {
+      id: "ch5_stairs_intro",
+      lines: [
+        { speaker: "narrator", speakerName: "Лестница наизнанку", text: "Впереди тянулась нижняя тропа, а выход висел высоко слева — за цепочкой пустых меловых контуров." },
+        { speaker: "nastya", speakerName: "Настя", text: "Сначала направо по низу, потом наверх, а дальше — налево по мостам, зажигая их Фонариком. Не остановлюсь ни на секунду!" }
+      ]
+    },
+    ch5_broom_intro: {
+      id: "ch5_broom_intro",
+      lines: [
+        { speaker: "narrator", speakerName: "Метла ведьмы", text: "У края обрыва, прислонённая к угольной берёзе, стояла настоящая метла. Она нетерпеливо дрожала, будто давно ждала наездницу." },
+        { speaker: "nastya", speakerName: "Настя", text: "Планер остался далеко внизу... Ну что, метла, полетели? Держись, ветер! Впереди — логово твоей хозяйки." }
+      ]
+    },
+    boss_witch_intro: {
+      id: "boss_witch_intro",
+      triggerBossStart: true,
+      lines: [
+        { speaker: "witch", speakerName: "Ведьма", text: "Залетела-таки, художница! Это мой макет, мои правила и мой ветер. Я стираю и рисую заново всё, что захочу, — даже тебя!" },
+        { speaker: "nastya", speakerName: "Настя", text: "Рисуй сколько хочешь! Мой Фонарик зажжёт все шесть узелков на твоей шали, и твой уголь рассыплется в пыль." }
+      ]
+    },
+    boss_witch_win: {
+      id: "boss_witch_win",
+      triggerFinale: true,
+      lines: [
+        { speaker: "witch", speakerName: "Ведьма", text: "Стой... не гаси последний! Я рисовала этот макет, потому что боялась, что мою сказку никто не дочитает. Дорисуй её за меня..." },
+        { speaker: "nastya", speakerName: "Настя", text: "Конечно, дорисую. Уголь — это только начало. Дальше будут краски. Обещаю!" }
+      ]
     }
   };
 
@@ -7057,7 +7861,7 @@ var CardboardGame = (() => {
       this.hudListener = hudListener;
       this.player = this.makeInitialPlayer(this.chapters[0]);
       this.lastInput = inputManager.poll();
-      audio.requestMusic(13);
+      audio.requestMusic(18);
       this.seedAmbientParticles();
     }
     makeInitialPlayer(ch) {
@@ -7090,7 +7894,7 @@ var CardboardGame = (() => {
     createBossState(ch) {
       const arena = ch.bossArena;
       const kind = ch.bossKind;
-      const positions = kind === "matryona" ? [
+      const positions = kind === "matryona" || kind === "witch" ? [
         [arena.x + 315, arena.groundY - 180],
         [arena.x + 1520, arena.groundY - 180],
         [arena.x + 615, arena.groundY - 265],
@@ -7103,13 +7907,14 @@ var CardboardGame = (() => {
         [arena.x + 590, arena.groundY - 265],
         [arena.x + 715, arena.groundY - 350]
       ];
-      const knotCount = { crow: 2, leviathan: 3, tailor: 4, spider: 4, matryona: 6 }[kind];
+      const knotCount = { crow: 2, leviathan: 3, tailor: 4, spider: 4, witch: 6, matryona: 6 }[kind];
       const colors = ["emerald", "gold", "crimson"];
       const names = {
         crow: "Чернильный Ворон",
         leviathan: "Архивный Левиафан",
         tailor: "Теневой Портной",
         spider: "Паук-Прядильщик",
+        witch: "Ведьма",
         matryona: "Хранительница Матрёна"
       };
       return {
@@ -7190,6 +7995,12 @@ var CardboardGame = (() => {
       this.boulderRot = 0;
       this.boulderTime = 0;
       this.eggGame = null;
+      this.windState = "calm";
+      this.windTimer = 3;
+      this.windDir = 1;
+      this.windForce = 0;
+      this.redrawTimer = 12;
+      this.redrawFlash = 0;
       this.threads = { emerald: false, gold: false, crimson: false };
       this.screen = destination;
       this.lives = DIFFICULTY_LIVES[this.difficulty];
@@ -7241,7 +8052,7 @@ var CardboardGame = (() => {
     showCredits() {
       if (this.screen !== "epilogue") return;
       this.screen = "credits";
-      audio.requestMusic(13);
+      audio.requestMusic(18);
       this.emitHud();
     }
     toggleMute() {
@@ -7249,6 +8060,18 @@ var CardboardGame = (() => {
       const m = audio.toggleMute();
       this.emitHud();
       return m;
+    }
+    toggleGodmode() {
+      this.godmode = !this.godmode;
+      if (this.godmode) {
+        this.player.hp = this.player.maxHp;
+        this.showNotification("★ Бессмертие ВКЛ — тестируй уровни!", "#8ee6b8");
+      } else {
+        this.showNotification("Бессмертие ВЫКЛ", "#e55454");
+      }
+      audio.playUiClick();
+      this.emitHud();
+      return this.godmode;
     }
     dismissPostcardModal() {
       this.newestPostcard = null;
@@ -7289,6 +8112,12 @@ var CardboardGame = (() => {
       this.boulderRot = 0;
       this.boulderTime = 0;
       this.eggGame = null;
+      this.windState = "calm";
+      this.windTimer = 3;
+      this.windDir = 1;
+      this.windForce = 0;
+      this.redrawTimer = 12;
+      this.redrawFlash = 0;
       this.timeLeft = ch.timeLimit ?? 0;
       this.fireX = ch.spawnX - 480;
       for (const npc of ch.npcs) {
@@ -7307,7 +8136,7 @@ var CardboardGame = (() => {
       this.cameraX = Math.max(0, Math.min(Math.max(0, ch.worldWidth - 1100), ch.spawnX - 240));
       this.cameraY = Math.max(0, Math.min(Math.max(0, ch.worldHeight - 700), ch.spawnY - 430));
       this.seedAmbientParticles();
-      audio.requestMusic(this.screen === "playing" ? idx : 13);
+      audio.requestMusic(this.screen === "playing" ? idx : 18);
       if (this.screen === "playing" && ch.introDialogueId && !this.storyFlags["intro_" + idx]) {
         this.storyFlags["intro_" + idx] = true;
         this.startDialogue(ch.introDialogueId);
@@ -7423,7 +8252,7 @@ var CardboardGame = (() => {
       }
       if (d.triggerFinale) {
         this.screen = "credits";
-        audio.requestMusic(13);
+        audio.requestMusic(18);
       }
       this.emitHud();
     }
@@ -7461,6 +8290,9 @@ var CardboardGame = (() => {
       this.lastInput = input;
       if (this.shakeTimer > 0) {
         this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      }
+      if (this.redrawFlash > 0) {
+        this.redrawFlash = Math.max(0, this.redrawFlash - dt);
       }
       if (this.notification) {
         this.notification.timer -= dt;
@@ -7555,6 +8387,7 @@ var CardboardGame = (() => {
         return;
       }
       if (ch.flight) {
+        if (ch.wind) this.updateWind(dt);
         this.updateFlight(dt, input);
         if (this.screen !== "playing") return;
         this.updateCollectibles();
@@ -7570,6 +8403,8 @@ var CardboardGame = (() => {
       }
       this.updatePlatforms(dt);
       this.updateTimedHazards();
+      if (ch.wind) this.updateWind(dt);
+      if (ch.redraw) this.updateRedraw(dt);
       if (ch.falling) this.updateFallingRocks(dt);
       const interacted = this.updateNpcsAndPrompts(dt, input);
       if (interacted) {
@@ -7603,6 +8438,91 @@ var CardboardGame = (() => {
         this.hudEmitAccum = 0;
         this.emitHud();
       }
+    }
+    updateWind(dt) {
+      const ch = this.chapters[this.chapterIdx];
+      if (this.windState === void 0) {
+        this.windState = "calm";
+        this.windTimer = 3;
+        this.windDir = 1;
+        this.windForce = 0;
+      }
+      this.windTimer -= dt;
+      if (this.windState === "calm" && this.windTimer <= 0) {
+        this.windState = "warn";
+        this.windTimer = 1.2;
+        this.windDir = Math.random() < 0.5 ? -1 : 1;
+        audio.playGlideOpen();
+        this.emitHud();
+      } else if (this.windState === "warn" && this.windTimer <= 0) {
+        this.windState = "gust";
+        this.windTimer = 2.6;
+        audio.playCardboardFold();
+        this.emitHud();
+      } else if (this.windState === "gust" && this.windTimer <= 0) {
+        this.windState = "calm";
+        this.windTimer = 3.5 + Math.random() * 2.5;
+        this.windForce = 0;
+        this.emitHud();
+      }
+      const target = this.windState === "gust" ? 250 * this.windDir : 0;
+      this.windForce += (target - this.windForce) * Math.min(1, dt * (this.windState === "gust" ? 2.2 : 4));
+      if (this.windState !== "calm") {
+        for (let i = 0; i < 2; i++) {
+          const y = this.cameraY + Math.random() * 700;
+          this.particles.push({
+            x: this.windDir > 0 ? this.cameraX - 40 : this.cameraX + 1300,
+            y,
+            vx: this.windDir * (380 + Math.random() * 260),
+            vy: (Math.random() - 0.5) * 60,
+            size: 2 + Math.random() * 2,
+            color: "#cfd6cf",
+            alpha: 0.5,
+            life: 0,
+            maxLife: 1.6,
+            rotation: 0,
+            vRot: 0,
+            shape: "chalk"
+          });
+        }
+        if (this.particles.length > 220) this.particles.splice(0, this.particles.length - 220);
+      }
+      void ch;
+    }
+    updateRedraw(dt) {
+      const ch = this.chapters[this.chapterIdx];
+      if (this.redrawTimer === void 0) {
+        this.redrawTimer = 12;
+        this.redrawFlash = 0;
+      }
+      if (this.dialogue) return;
+      this.redrawTimer -= dt;
+      if (this.redrawTimer > 0) return;
+      this.redrawTimer = 12 + Math.random() * 5;
+      this.redrawLevel(false);
+      void ch;
+    }
+    redrawLevel(silent) {
+      const ch = this.chapters[this.chapterIdx];
+      let moved = 0;
+      for (const p of ch.platforms) {
+        if (p.sketch && p.altX !== void 0 && p.kind !== "moving") {
+          const tx = p.altX, ty = p.altY ?? p.y;
+          p.altX = p.x;
+          p.altY = p.y;
+          p.x = tx;
+          p.y = ty;
+          moved++;
+        }
+      }
+      if (!moved) return;
+      this.redrawFlash = 1.1;
+      this.triggerShake(6, 0.3);
+      audio.playCardboardFold();
+      audio.playVoiceBlip("witch");
+      if (!silent) this.showNotification("Ведьма перерисовывает уровень!", "#c9a0d8");
+      const pl = this.player;
+      this.spawnBurst(pl.x + 200, pl.y - 100, 18, ["#3a3a3e", "#6a6a70", "#c9a0d8"], "confetti", 200);
     }
     updateFallingRocks(dt) {
       const ch = this.chapters[this.chapterIdx];
@@ -7819,13 +8739,15 @@ var CardboardGame = (() => {
       }
       if (g.missed >= EGG_MAX_MISSED) {
         this.eggGame = null;
-        this.lives = Math.max(0, this.lives - 1);
-        if (this.lives <= 0) {
-          this.screen = "gameover";
-          this.gameoverTimer = GAME_OVER_SECONDS;
-          audio.requestMusic(13);
-          this.emitHud();
-          return;
+        if (!this.godmode) {
+          this.lives = Math.max(0, this.lives - 1);
+          if (this.lives <= 0) {
+            this.screen = "gameover";
+            this.gameoverTimer = GAME_OVER_SECONDS;
+            audio.requestMusic(18);
+            this.emitHud();
+            return;
+          }
         }
         this.showNotification("Яйца рассыпались! Баба Яга сердится. Ещё раз!", "#ff9d57");
         this.startEggGame();
@@ -7867,6 +8789,7 @@ var CardboardGame = (() => {
       pl.visualScaleX += (1 - pl.visualScaleX) * Math.min(1, dt * 10);
       pl.vx = this.flightSpeed + input.moveX * 72;
       pl.x += pl.vx * dt;
+      pl.x += (this.windForce || 0) * dt;
       const inLift = ch.windDrafts.some(
         (w) => pl.x + pl.w > w.x && pl.x < w.x + w.w && pl.y + pl.h > w.y && pl.y < w.y + w.h
       );
@@ -8054,6 +8977,7 @@ var CardboardGame = (() => {
         this.triggerLanternPulse();
       }
       pl.x += pl.vx * dt;
+      pl.x += (this.windForce || 0) * dt;
       pl.x = Math.max(12, Math.min(ch.worldWidth - pl.w - 12, pl.x));
       const prevBottom = pl.y + pl.h;
       const wasOnGround = pl.onGround;
@@ -8228,9 +9152,9 @@ var CardboardGame = (() => {
       if (!knot || knot.restored) return;
       knot.restored = true;
       this.boss.projectiles = [];
-      this.boss.stunTimer = this.boss.kind === "matryona" ? 0.55 : 1.35;
+      this.boss.stunTimer = this.boss.kind === "matryona" || this.boss.kind === "witch" ? 0.55 : 1.35;
       this.boss.windupTimer = 0;
-      this.boss.attackTimer = this.boss.kind === "matryona" ? 0.55 : 1.15;
+      this.boss.attackTimer = this.boss.kind === "matryona" || this.boss.kind === "witch" ? 0.55 : 1.15;
       this.triggerShake(8, 0.35);
       audio.playThreadCollect();
       inputManager.rumble(0.55, 0.75, 280);
@@ -8244,11 +9168,12 @@ var CardboardGame = (() => {
         const threadByWorld = ["emerald", "gold", "crimson"];
         const thread = threadByWorld[this.chapters[this.chapterIdx].worldIndex];
         if (thread) this.threads[thread] = true;
-        this.showNotification(thread ? "Нить Красок возвращена! Арка открылась!" : "Все шесть Узелков зажжены! Лес спасён!", "#ffe17a");
+        this.showNotification(this.boss.kind === "witch" ? "Ведьма побеждена! Угольный макет рассыпается!" : thread ? "Нить Красок возвращена! Арка открылась!" : "Все шесть Узелков зажжены! Лес спасён!", "#ffe17a");
         this.pendingDialogueId = this.chapters[this.chapterIdx].bossVictoryDialogueId ?? null;
         this.pendingDialogueTimer = 1.3;
       } else {
         this.boss.phase = restoredCount + 1;
+        if (this.boss.kind === "witch") this.redrawLevel(true);
         this.showNotification(`Узелок зажжён (${restoredCount}/${this.boss.knots.length})!`, "#ffe17a");
         if (this.boss.kind === "matryona" && (restoredCount === 2 || restoredCount === 4 || restoredCount === 5)) {
           const ch = this.chapters[this.chapterIdx];
@@ -8279,6 +9204,7 @@ var CardboardGame = (() => {
     }
     hurtPlayer(fatal) {
       const pl = this.player;
+      if (this.godmode) return;
       if (this.screen !== "playing" || pl.invulnTimer > 0 && !fatal) return;
       audio.playHurt();
       inputManager.rumble(0.6, 0.4, 180);
@@ -8296,6 +9222,11 @@ var CardboardGame = (() => {
     }
     loseLife() {
       const pl = this.player;
+      if (this.godmode) {
+        pl.hp = pl.maxHp;
+        this.emitHud();
+        return;
+      }
       this.lives = Math.max(0, this.lives - 1);
       pl.vx = 0;
       pl.vy = 0;
@@ -8307,7 +9238,7 @@ var CardboardGame = (() => {
       if (this.lives <= 0) {
         this.screen = "gameover";
         this.gameoverTimer = GAME_OVER_SECONDS;
-        audio.requestMusic(13);
+        audio.requestMusic(18);
       } else {
         this.screen = "death";
         this.deathTimer = 2;
@@ -8529,7 +9460,7 @@ var CardboardGame = (() => {
       const boss = this.boss;
       if (!boss) return;
       const world = this.chapters[this.chapterIdx].worldIndex;
-      const isFinal = boss.kind === "matryona";
+      const isFinal = boss.kind === "matryona" || boss.kind === "witch";
       boss.targetX = boss.baseX + Math.sin(this.time * (0.95 + world * 0.18 + (isFinal ? boss.phase * 0.08 : 0))) * (boss.active ? 165 + world * 45 : 24);
       boss.targetY = boss.defeated ? 340 : boss.baseY + Math.cos(this.time * (1.4 + (isFinal ? 0.45 : 0))) * (isFinal ? 46 : 28);
       boss.x += (boss.targetX - boss.x) * Math.min(1, dt * (isFinal ? 3.4 : 2.5));
@@ -8557,7 +9488,7 @@ var CardboardGame = (() => {
           boss.attackTimer -= dt;
           if (boss.attackTimer <= 0) {
             boss.attackSequence++;
-            boss.pendingPattern = boss.kind === "spider" ? boss.attackSequence % 3 === 1 ? "drop" : boss.attackSequence % 3 === 2 ? "ring" : "fan" : world >= 2 && boss.attackSequence % 3 === 0 ? "sweep" : world >= 1 && boss.attackSequence % 2 === 0 ? "ring" : "fan";
+            boss.pendingPattern = boss.kind === "witch" ? ["fan", "drop", "ring", "sweep"][boss.attackSequence % 4] : boss.kind === "spider" ? boss.attackSequence % 3 === 1 ? "drop" : boss.attackSequence % 3 === 2 ? "ring" : "fan" : world >= 2 && boss.attackSequence % 3 === 0 ? "sweep" : world >= 1 && boss.attackSequence % 2 === 0 ? "ring" : "fan";
             boss.aimX = this.player.x + this.player.w / 2;
             boss.aimY = this.player.y + this.player.h / 2;
             boss.windupTimer = isFinal ? boss.phase >= 4 ? 0.34 : 0.42 : 0.6;
@@ -8581,7 +9512,7 @@ var CardboardGame = (() => {
       });
     }
     fireBossAttack(boss, world) {
-      const isFinal = boss.kind === "matryona";
+      const isFinal = boss.kind === "matryona" || boss.kind === "witch";
       const speed = 215 + world * 35 + boss.phase * (isFinal ? 15 : 12);
       const addShot = (x, y, angle, kind, shotSpeed = speed) => {
         boss.projectiles.push({
@@ -8735,6 +9666,8 @@ var CardboardGame = (() => {
         particles: this.particles,
         pulses: this.pulses,
         fireX: this.fireX,
+        redrawFlash: this.redrawFlash || 0,
+        redrawFlash: this.redrawFlash || 0,
         boulderX: this.boulderX,
         boulderRot: this.boulderRot,
         boulderVisible: this.boulderState === "rolling" && Boolean(chapter.boulder),
@@ -8769,6 +9702,12 @@ var CardboardGame = (() => {
         dungeon: Boolean(ch.dungeon),
         fog: Boolean(ch.fog),
         wellPhase: this.wellPhase,
+        wind: this.windState === "gust" ? 2 : this.windState === "warn" ? 1 : 0,
+        windDir: this.windDir || 1,
+        broom: Boolean(ch.broom),
+        wind: this.windState === "gust" ? 2 : this.windState === "warn" ? 1 : 0,
+        windDir: this.windDir || 1,
+        broom: Boolean(ch.broom),
         burningProgress: ch.burning ? Math.max(0, Math.min(100, Math.round((this.fireX - ch.spawnX) / (ch.worldWidth - ch.spawnX) * 100))) : 0,
         timeLeft: Math.ceil(this.timeLeft),
         totalLevels: this.chapters.length,
@@ -8782,6 +9721,7 @@ var CardboardGame = (() => {
         lives: this.lives,
         maxLives: DIFFICULTY_LIVES[this.difficulty],
         difficulty: this.difficulty,
+        godmode: Boolean(this.godmode),
         starsCollected: this.starsCollectedIds.size,
         totalStars,
         sealsCollected: this.sealsCollectedIds.size,
@@ -8847,7 +9787,11 @@ var CardboardGame = (() => {
     },
     {
       title: "Занавес не закрывается",
-      text: "Когда сцена загорелась, Настя выбежала из пожара вместе с Матрёной и всеми героями. Сказка не закончилась — теперь её рисуют дальше."
+      text: "Когда сцена загорелась, Настя выбежала из пожара вместе с Матрёной и всеми героями. Но краски сгорели — и Настя упала на чужой макет."
+    },
+    {
+      title: "Угольный макет ведьмы",
+      text: "Серый мир, нарисованный углем на старой бумаге. Ветер пытался сдуть Настю, а Ведьма перерисовывала тропинки прямо у неё под ногами. Но Настя прошла все испытания, оседлала метлу и зажгла шесть узелков на шали самой Ведьмы."
     }
   ];
   var CREDIT_JOKES = [
@@ -8870,7 +9814,8 @@ var CardboardGame = (() => {
     { name: "Баба Яга", note: "хозяйка колодца, яиц и правил" },
     { name: "Паук-Прядильщик", note: "прял темноту, пока не вспомнил день" },
     { name: "Хранительница Матрёна", note: "кукла, которая дождалась" },
-    { name: "Бабушка Вера", note: "автор всего этого леса" }
+    { name: "Бабушка Вера", note: "автор всего этого леса" },
+    { name: "Ведьма", note: "хозяйка угольного макета. Рисует быстро, стирает ещё быстрее" }
   ];
   var CREDIT_FOOTER = "производство Pevel 2026";
   return __toCommonJS(stdin_exports);
